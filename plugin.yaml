@@ -42,9 +42,9 @@ voice_assistant:
   on_client_disconnected:
     - lambda: 'id(va_assistant)->request_stop(); id(va_plugin).listen(false);'
   on_listening:
-    - lambda: 'id(va_plugin).session(true); id(va_plugin).phase(esphome::voice_assist::Phase::LISTENING);'
+    - lambda: 'id(va_plugin).session(true); id(va_plugin).phase(esphome::voice_assist_remote::Phase::LISTENING);'
   on_stt_vad_end:
-    - lambda: 'id(va_plugin).phase(esphome::voice_assist::Phase::THINKING);'
+    - lambda: 'id(va_plugin).phase(esphome::voice_assist_remote::Phase::THINKING);'
   on_stt_end:
     - lambda: 'id(va_plugin).heard(x);'
   on_tts_start:

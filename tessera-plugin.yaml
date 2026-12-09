@@ -1,0 +1,32 @@
+id: voice_assist_remote
+version: 0.1.0
+api: "0.26"
+icon: robot
+maintainer: community
+license: MIT
+stage: beta
+topics: [voice]
+requires:
+  esphome: 2026.9.0
+  psram: true
+  features: []
+boards: any
+flash_kb: 570
+
+tiles:
+  - id: assist
+    name: tile_name
+    icon: robot
+    sizes: { min: 1x1, max: 4x2 }
+    memory: 2600
+    example: tile_example
+
+bar_items:
+  - { id: busy, label: bar_busy, icon: robot, example: bar_example }
+
+settings:
+  - { key: assistant_speaker, label: setting_speaker, hint: setting_speaker_hint }
+  - { key: assistant_timer_sound_url, label: setting_timer_url, hint: setting_timer_url_hint }
+  - { key: wake_word, label: setting_wake_word, hint: setting_wake_word_hint }
+  - { key: wake_phrase, label: setting_wake_phrase, hint: setting_wake_phrase_hint }
+  - { key: show_popup, label: setting_show_popup, hint: setting_show_popup_hint }

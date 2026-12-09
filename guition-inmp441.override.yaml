@@ -1,0 +1,16 @@
+# Paste into this screen's Tessera Override YAML editor.
+# Verify GPIO ownership and connector wiring on your exact PCB before flashing.
+i2s_audio:
+  - id: va_mic_bus
+    i2s_bclk_pin: GPIO1
+    i2s_lrclk_pin: GPIO2
+
+microphone:
+  - platform: i2s_audio
+    id: ts_microphone
+    i2s_audio_id: va_mic_bus
+    adc_type: external
+    i2s_din_pin: GPIO40
+    channel: left
+    sample_rate: 16000
+    bits_per_sample: 32bit

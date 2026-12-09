@@ -1,0 +1,183 @@
+micro_wake_word:
+  id: va_wake
+  microphone:
+    microphone: ts_microphone
+    channels: 0
+  stop_after_detection: false
+  models:
+    - model: okay_nabu
+      id: va_okay_nabu
+    - model: hey_jarvis
+      id: va_hey_jarvis
+    - model: hey_mycroft
+      id: va_hey_mycroft
+    - model: https://github.com/kahrendt/microWakeWord/releases/download/stop/stop.json
+      id: va_stop
+      internal: true
+  vad:
+  on_wake_word_detected:
+    - if:
+        condition:
+          lambda: 'return id(va_plugin).wake_heard(wake_word);'
+        then:
+          - voice_assistant.start:
+              wake_word: !lambda return wake_word;
+
+voice_assistant:
+  id: va_assistant
+  microphone:
+    microphone: ts_microphone
+    channels: 0
+  micro_wake_word: va_wake
+  use_wake_word: false
+  noise_suppression_level: 2
+  auto_gain: 31dBFS
+  volume_multiplier: 2.0
+  on_client_connected:
+    - if:
+        condition:
+          switch.is_on: va_wake_word
+        then:
+          - lambda: 'id(va_plugin).listen(true);'
+  on_client_disconnected:
+    - lambda: 'id(va_assistant)->request_stop(); id(va_plugin).listen(false);'
+  on_listening:
+    - lambda: 'id(va_plugin).session(true); id(va_plugin).phase(esphome::voice_assist::Phase::LISTENING);'
+  on_stt_vad_end:
+    - lambda: 'id(va_plugin).phase(esphome::voice_assist::Phase::THINKING);'
+  on_stt_end:
+    - lambda: 'id(va_plugin).heard(x);'
+  on_tts_start:
+    - lambda: 'id(va_plugin).answer(x);'
+  on_tts_end:
+    - if:
+        condition:
+          lambda: 'return id(va_plugin).queue_remote(x);'
+        then:
+          - homeassistant.action:
+              action: media_player.play_media
+              data:
+                media_content_type: music
+                announce: "true"
+              data_template:
+                entity_id: "{{ player }}"
+                media_content_id: "{{ url }}"
+              variables:
+                player: !lambda 'return id(va_remote_player).state;'
+                url: !lambda 'return x;'
+              on_success:
+                - lambda: 'id(va_plugin).remote_accepted();'
+              on_error:
+                - lambda: 'id(va_plugin).remote_failed();'
+  on_end:
+    - lambda: 'id(va_plugin).ended(); id(va_plugin).session(false);'
+  on_error:
+    - lambda: 'id(va_plugin).failed(code, message);'
+  on_timer_started:
+    - lambda: 'id(va_plugin).timers_changed();'
+  on_timer_updated:
+    - lambda: 'id(va_plugin).timers_changed();'
+  on_timer_cancelled:
+    - lambda: 'id(va_plugin).timers_changed();'
+  on_timer_finished:
+    - lambda: 'id(va_plugin).timer_finished(timer);'
+    - if:
+        condition:
+          lambda: 'return !id(va_timer_sound_url).state.empty();'
+        then:
+          - homeassistant.action:
+              action: media_player.play_media
+              data:
+                media_content_type: music
+                announce: "true"
+              data_template:
+                entity_id: "{{ player }}"
+                media_content_id: "{{ url }}"
+              variables:
+                player: !lambda 'return id(va_remote_player).state;'
+                url: !lambda 'return id(va_timer_sound_url).state;'
+
+switch:
+  - platform: template
+    id: va_wake_word
+    name: "Wake word"
+    icon: mdi:account-voice
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    entity_category: config
+    on_turn_on:
+      - if:
+          condition:
+            api.connected:
+          then:
+            - lambda: 'id(va_plugin).listen(true);'
+    on_turn_off:
+      - lambda: 'id(va_plugin).listen(false);'
+  - platform: template
+    id: va_show_popup
+    name: "Show popup"
+    icon: mdi:message-text
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    entity_category: config
+    on_turn_off:
+      - lambda: 'id(va_plugin).popup_off();'
+
+  - platform: template
+    id: va_timer_ringing
+    name: "Timer ringing"
+    icon: mdi:bell-ring
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+    turn_on_action:
+      - lambda: 'if (!id(va_plugin).ringing()) id(va_plugin).ring("", 0);'
+    turn_off_action:
+      - lambda: 'id(va_plugin).stop_ringing();'
+
+select:
+  - platform: template
+    id: va_wake_phrase
+    name: "Wake phrase"
+    icon: mdi:chat-processing
+    optimistic: true
+    restore_value: true
+    options: ["Okay Nabu", "Hey Jarvis", "Hey Mycroft"]
+    initial_option: "Okay Nabu"
+    entity_category: config
+    on_value:
+      - lambda: 'id(va_plugin).choose_phrase(i);'
+
+text:
+  - platform: template
+    id: va_remote_player
+    name: "Assistant speaker"
+    icon: mdi:speaker-wireless
+    optimistic: true
+    restore_value: true
+    initial_value: "media_player.boombox_music"
+    mode: text
+    min_length: 1
+    max_length: 100
+    entity_category: config
+  - platform: template
+    id: va_timer_sound_url
+    name: "Assistant timer sound URL"
+    icon: mdi:bell-ring
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+    mode: text
+    min_length: 0
+    max_length: 255
+    entity_category: config
+
+voice_assist_remote:
+  id: va_plugin
+  assistant: va_assistant
+  wake_word: va_wake
+  wake_word_on: va_wake_word
+  wake_phrase: va_wake_phrase
+  phrases: [va_okay_nabu, va_hey_jarvis, va_hey_mycroft]
+  show_popup_on: va_show_popup
+  stop_word: va_stop
+  ringing: va_timer_ringing
